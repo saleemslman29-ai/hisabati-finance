@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#173b35"><meta name="description" content="حساباتي المالية - برنامج مالي مصغر">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/icon-192.png">
+<title>حساباتي المالية</title>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+:root{--green:#173b35;--green2:#24584e;--gold:#d7ad62;--bg:#f4f5f1;--card:#fff;--ink:#1d2b27;--muted:#75817c;--red:#b94a48;--line:#e5e9e4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:var(--ink);padding-bottom:82px}
+header{background:linear-gradient(135deg,var(--green),#285d50);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+.top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:21px;font-weight:700}.sub{font-size:12px;opacity:.8;margin-top:5px}
+.balance{margin-top:23px}.balance small{opacity:.8}.balance strong{display:block;font-size:31px;margin-top:6px}
+main{padding:16px;max-width:760px;margin:auto}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:-4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 3px 12px #183b3510}
+.card small{color:var(--muted)}.card strong{display:block;font-size:20px;margin-top:8px}.in{color:#20845e}.out{color:var(--red)}
+.section{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 11px}.section h3{font-size:17px;margin:0}
+button,.btn{border:0;border-radius:12px;padding:12px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.primary{background:var(--green);color:white}.secondary{background:#e8efeb;color:var(--green)}.danger{background:#f9e9e8;color:var(--red)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:16px 0}.tab{background:white;color:#53615b;border:1px solid var(--line);padding:11px 4px;font-size:12px}.tab.active{background:var(--green);color:white}
+.panel{display:none}.panel.active{display:block}
+label{display:block;font-size:13px;color:#53615b;margin:12px 0 6px}input,select,textarea{width:100%;padding:13px;border:1px solid #dce3dd;border-radius:11px;background:white;font:14px Tahoma,Arial;color:var(--ink);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--green2)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;margin-top:16px}.actions button{flex:1}
+.tx{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}.tx:last-child{border:0}
+.txname{font-weight:700}.txmeta{font-size:12px;color:var(--muted);margin-top:5px}.txamount{font-weight:700;white-space:nowrap}.empty{text-align:center;color:var(--muted);padding:28px 10px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:9px}.tool{background:white;border:1px solid var(--line);text-align:right;color:var(--ink);padding:15px;border-radius:13px}
+.note{font-size:12px;color:var(--muted);line-height:1.7}.syncstatus{font-size:12px;padding:10px;border-radius:10px;background:#eef4ef;color:#24584e;margin-top:10px;line-height:1.7}.hide{display:none!important}
+@media print{header,.tabs,.no-print,.actions,.tools{display:none!important}body{background:white;padding:0}main{padding:0}.panel{display:block!important}.card{box-shadow:none;break-inside:avoid}}
+</style></head>
+<body>
+<header>
+ <div class="top"><div><div class="brand">حساباتي المالية</div><div class="sub">نظام مالي مصغر وسهل الاستخدام</div></div><div style="font-size:27px">▤</div></div>
+ <div class="balance"><small>الرصيد الحالي</small><strong id="balance">0.00</strong><small>حسب جميع العمليات المسجلة</small></div>
+</header>
+<main>
+ <div class="cards">
+  <div class="card"><small>إجمالي الوارد</small><strong class="in" id="incomeTotal">0.00</strong></div>
+  <div class="card"><small>إجمالي المصروف</small><strong class="out" id="expenseTotal">0.00</strong></div>
+ </div>
+ <nav class="tabs no-print">
+  <button class="tab active" data-tab="home">الرئيسية</button><button class="tab" data-tab="add">إضافة</button><button class="tab" data-tab="records">السجل</button><button class="tab" data-tab="reports">التقارير</button>
+ </nav>
+ <section id="home" class="panel active">
+  <div class="section"><h3>آخر العمليات</h3><button class="secondary no-print" onclick="showTab('records')">عرض الكل</button></div>
+  <div class="card" id="recent"></div>
+  <div class="section"><h3>إجراءات سريعة</h3></div>
+  <div class="tools no-print">
+   <button class="tool" onclick="newTransaction('in')">＋ تسجيل مبلغ وارد</button>
+   <button class="tool" onclick="newTransaction('out')">－ تسجيل مصروف أو سحب</button>
+   <button class="tool" onclick="showTab('reports')">▤ التقارير والطباعة</button>
+   <button class="tool" onclick="exportXlsx()">⇩ تصدير Excel</button>
+  </div>
+ </section>
+ <section id="add" class="panel">
+  <div class="section"><h3 id="formTitle">إضافة عملية مالية</h3></div>
+  <div class="card">
+   <input type="hidden" id="editId">
+   <label>نوع العملية</label><select id="type"><option value="in">مبلغ وارد / إيداع</option><option value="out">مصروف / سحب</option></select>
+   <label>الاسم أو الجهة</label><input id="person" placeholder="مثال: سعيد، محمد، البقالة">
+   <div class="formgrid">
+    <div><label>الشهر</label><select id="month"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select></div>
+    <div><label>السنة</label><input id="year" type="number" min="2000" max="2100"></div>
+   </div>
+   <label>المبلغ</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="أدخل المبلغ">
+   <label>السبب / البيان</label><input id="reason" placeholder="مثال: دفعة شهرية، شراء بضاعة">
+   <label>ملاحظات (اختياري)</label><textarea id="notes" rows="2" placeholder="أي تفاصيل إضافية"></textarea>
+   <div class="actions"><button class="primary" onclick="saveTx()">حفظ العملية</button><button class="secondary" onclick="resetForm()">إلغاء</button></div>
+   <p class="note">يتم حفظ العملية على هذا الهاتف تلقائياً. صدّر نسخة Excel أو نسخة احتياطية بانتظام لحماية بياناتك.</p>
+  </div>
+ </section>
+ <section id="records" class="panel">
+  <div class="section"><h3>سجل العمليات</h3><button class="secondary no-print" onclick="window.print()">طباعة</button></div>
+  <div class="card no-print">
+   <label>بحث بالاسم أو السبب</label><input id="search" placeholder="اكتب للبحث..." oninput="renderRecords()">
+   <div class="formgrid"><div><label>الشهر</label><select id="filterMonth" onchange="renderRecords()"><option value="">كل الأشهر</option><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select></div><div><label>السنة</label><input id="filterYear" type="number" placeholder="كل السنوات" oninput="renderRecords()"></div></div>
+  </div>
+  <div class="card" id="recordsList" style="margin-top:12px"></div>
+ </section>
+ <section id="reports" class="panel">
+  <div class="section"><h3>التقارير والملفات</h3></div>
+  <div class="card">
+   <label>تقرير حسب السنة</label><input id="reportYear" type="number">
+   <label>تقرير حسب الشهر (اختياري)</label><select id="reportMonth"><option value="">السنة كاملة</option><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select>
+   <div class="actions no-print"><button class="primary" onclick="makeReport()">عرض التقرير</button><button class="secondary" onclick="window.print()">طباعة</button></div>
+   <div id="reportResult" style="margin-top:15px"></div>
+  </div>
+  <div class="section"><h3>إدارة ملفاتك</h3></div>
+  <div class="card no-print" style="margin-bottom:12px"><h3 style="margin-top:0">تثبيت التطبيق</h3><p class="note">أضف حساباتي المالية إلى شاشة هاتفك ليعمل كأنه تطبيق مستقل.</p><button class="primary" style="width:100%" onclick="installApp()">تثبيت على شاشة الهاتف</button><div id="installStatus" class="note" style="margin-top:8px">إذا لم يظهر خيار التثبيت، افتح قائمة Chrome واختر «إضافة إلى الشاشة الرئيسية».</div></div>
+  <div class="card no-print" style="margin-bottom:12px">
+   <h3 style="margin-top:0">الحفظ التلقائي في ملف Excel</h3>
+   <p class="note">اختر ملف Excel موجوداً في هاتفك أو أنشئ ملفاً جديداً. سيضيف التطبيق أوراقه الخاصة (الملخص السنوي، الحركات، وكشوف الأشهر) ويحدّثها عند كل إضافة أو تعديل أو حذف، مع إبقاء الأوراق الأخرى في المصنف قدر الإمكان.</p>
+   <button class="primary" style="width:100%;margin-top:8px" onclick="connectExcelFile()">اختيار ملف Excel للحفظ التلقائي</button>
+   <div id="excelStatus" class="syncstatus">لم يتم ربط ملف Excel بعد. بياناتك محفوظة داخل التطبيق على الهاتف.</div>
+   <button class="secondary" style="width:100%;margin-top:8px" onclick="exportXlsx()">تنزيل نسخة Excel محدثة الآن</button>
+  </div>
+  <div class="tools no-print">
+   <button class="tool" onclick="exportXlsx()">⇩ تصدير ملف Excel</button>
+   <button class="tool" onclick="backup()">نسخة احتياطية JSON</button>
+   <button class="tool" onclick="document.getElementById('restoreFile').click()">استعادة نسخة احتياطية</button>
+   <button class="tool" onclick="window.print()">طباعة الكشف</button>
+  </div>
+  <input id="restoreFile" class="hide" type="file" accept="application/json" onchange="restore(event)">
+  <p class="note">الحفظ داخل ذاكرة التطبيق فوري ومستقل عن الإنترنت. تحديث ملف Excel المختار مباشرة يتطلب متصفحاً يدعم صلاحيات الملفات؛ إن لم يدعم هاتفك ذلك فاستخدم زر تنزيل نسخة Excel بعد كل فترة. احتفظ بنسخة احتياطية دورية.</p>
+ </section>
+</main>
+<script>
+const KEY='hesabati_transactions_v1';
+let txs=JSON.parse(localStorage.getItem(KEY)||'[]');
+const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const fmt=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persist(){localStorage.setItem(KEY,JSON.stringify(txs));renderAll();scheduleExcelSync()}
+function showTab(id){document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id))}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function newTransaction(type){resetForm();document.getElementById('type').value=type;showTab('add')}
+function resetForm(){['editId','person','amount','reason','notes'].forEach(id=>document.getElementById(id).value='');document.getElementById('type').value='in';document.getElementById('month').value=String(new Date().getMonth()+1);document.getElementById('year').value=new Date().getFullYear();document.getElementById('formTitle').textContent='إضافة عملية مالية'}
+function saveTx(){
+ const id=document.getElementById('editId').value, person=document.getElementById('person').value.trim(), amount=Number(document.getElementById('amount').value);
+ if(!person||!amount||amount<=0){alert('يرجى إدخال الاسم والمبلغ بشكل صحيح');return}
+ const item={id:id||String(Date.now()),type:document.getElementById('type').value,person,month:Number(document.getElementById('month').value),year:Number(document.getElementById('year').value),amount,reason:document.getElementById('reason').value.trim(),notes:document.getElementById('notes').value.trim(),date:new Date().toISOString()};
+ if(id){txs=txs.map(t=>t.id===id?item:t)}else txs.unshift(item);
+ persist();resetForm();showTab('records');alert('تم حفظ العملية بنجاح')}
+function editTx(id){let t=txs.find(x=>x.id===id);if(!t)return;showTab('add');document.getElementById('editId').value=t.id;for(let k of ['type','person','month','year','amount','reason','notes'])document.getElementById(k).value=t[k]??'';document.getElementById('formTitle').textContent='تعديل العملية'}
+function deleteTx(id){if(confirm('هل تريد حذف هذه العملية؟')){txs=txs.filter(t=>t.id!==id);persist()}}
+function sums(arr){let inc=arr.filter(t=>t.type==='in').reduce((s,t)=>s+t.amount,0),out=arr.filter(t=>t.type==='out').reduce((s,t)=>s+t.amount,0);return {inc,out,bal:inc-out}}
+function row(t){return `<div class="tx"><div style="min-width:0"><div class="txname">${esc(t.person)}</div><div class="txmeta">${months[t.month-1]} ${t.year} · ${esc(t.reason||'بدون بيان')}${t.notes?' · '+esc(t.notes):''}</div><div class="no-print" style="margin-top:7px"><button class="secondary" style="padding:6px 9px;font-size:11px" onclick="editTx('${t.id}')">تعديل</button> <button class="danger" style="padding:6px 9px;font-size:11px" onclick="deleteTx('${t.id}')">حذف</button></div></div><div class="txamount ${t.type==='in'?'in':'out'}">${t.type==='in'?'+':'−'} ${fmt(t.amount)}</div></div>`}
+function renderRecords(){let q=(document.getElementById('search')?.value||'').toLowerCase(),m=document.getElementById('filterMonth')?.value||'',y=document.getElementById('filterYear')?.value||'';let arr=txs.filter(t=>(!q||(t.person+' '+t.reason+' '+t.notes).toLowerCase().includes(q))&&(!m||t.month==m)&&(!y||t.year==y));document.getElementById('recordsList').innerHTML=arr.length?arr.map(row).join(''):'<div class="empty">لا توجد عمليات مطابقة</div>'}
+function renderAll(){let s=sums(txs);document.getElementById('balance').textContent=fmt(s.bal);document.getElementById('incomeTotal').textContent=fmt(s.inc);document.getElementById('expenseTotal').textContent=fmt(s.out);document.getElementById('recent').innerHTML=txs.length?txs.slice(0,5).map(row).join(''):'<div class="empty">لا توجد عمليات بعد. ابدأ بإضافة أول مبلغ.</div>';renderRecords()}
+function makeReport(){let y=Number(document.getElementById('reportYear').value),m=document.getElementById('reportMonth').value;let a=txs.filter(t=>(!y||t.year===y)&&(!m||t.month==m)),s=sums(a);document.getElementById('reportResult').innerHTML=`<h3>ملخص ${m?months[Number(m)-1]+' ':''}${y||'كل السنوات'}</h3><p>عدد العمليات: ${a.length}</p><p class="in">الوارد: ${fmt(s.inc)}</p><p class="out">المصروف: ${fmt(s.out)}</p><h3>الرصيد: ${fmt(s.bal)}</h3><hr>${a.map(row).join('')||'لا توجد بيانات لهذه الفترة'}`}
+function excelRows(){
+ const headers=['نوع العملية','الاسم/الجهة','الشهر','السنة','المبلغ','السبب/البيان','الملاحظات','تاريخ التسجيل'];
+ const rows=txs.slice().reverse().map(t=>[t.type==='in'?'وارد':'مصروف',t.person,months[t.month-1],t.year,Number(t.amount),t.reason||'',t.notes||'',t.date]);
+ return {headers,rows};
+}
+function makeStyledSheet(data, widths, filter=true){
+ const ws=XLSX.utils.aoa_to_sheet(data); ws['!views']=[{rightToLeft:true}]; ws['!cols']=widths.map(w=>({wch:w}));
+ const range=XLSX.utils.decode_range(ws['!ref']||'A1:A1');
+ const header={font:{bold:true,color:{rgb:'FFFFFF'},sz:12},fill:{fgColor:{rgb:'173B35'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:{bottom:{style:'medium',color:{rgb:'D7AD62'}}}};
+ for(let c=range.s.c;c<=range.e.c;c++){let cell=ws[XLSX.utils.encode_cell({r:0,c})];if(cell)cell.s=header;}
+ for(let r=1;r<=range.e.r;r++)for(let c=range.s.c;c<=range.e.c;c++){let cell=ws[XLSX.utils.encode_cell({r,c})];if(cell){cell.s={font:{name:'Arial',sz:11,color:{rgb:'26332E'}},alignment:{horizontal:'center',vertical:'center',wrapText:true},border:{bottom:{style:'thin',color:{rgb:'E2E8E3'}}}};if(typeof cell.v==='number'&&[1,4].includes(c))cell.z='#,##0.00';}}
+ ws['!rows']=[{hpt:30},...Array(Math.max(0,range.e.r)).fill({hpt:23})];
+ if(filter&&range.e.c>=0)ws['!autofilter']={ref:XLSX.utils.encode_range(range)};
+ return ws;
+}
+function appSheets(){
+ const years=[...new Set(txs.map(t=>Number(t.year)))].filter(Boolean).sort((a,b)=>a-b); if(!years.length)years.push(new Date().getFullYear());
+ const headers=['نوع العملية','الاسم/الجهة','الشهر','السنة','المبلغ','السبب/البيان','الملاحظات','تاريخ التسجيل'];
+ const toRow=t=>[t.type==='in'?'وارد':'مصروف',t.person,months[Number(t.month)-1]||'',Number(t.year),Number(t.amount),t.reason||'',t.notes||'',t.date?new Date(t.date).toLocaleString('ar'): ''];
+ const sheets=[];
+ let all=[headers,...txs.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(toRow)];
+ sheets.push(['الحركات',makeStyledSheet(all,[16,22,14,10,16,28,25,25])]);
+ for(const y of years){
+  const monthlyTotals=[['الشهر','إجمالي الوارد','إجمالي المصروف','الصافي','عدد العمليات']];
+  for(let m=1;m<=12;m++){
+   const a=txs.filter(t=>Number(t.year)===y&&Number(t.month)===m),sm=sums(a);
+   monthlyTotals.push([months[m-1],sm.inc,sm.out,sm.bal,a.length]);
+   sheets.push([`${months[m-1]} ${y}`,makeStyledSheet([headers,...a.slice().sort((x,z)=>new Date(x.date)-new Date(z.date)).map(toRow)],[16,22,14,10,16,28,25,25])]);
+  }
+  const inc=txs.filter(t=>Number(t.year)===y&&t.type==='in').reduce((n,t)=>n+Number(t.amount),0);
+  const out=txs.filter(t=>Number(t.year)===y&&t.type==='out').reduce((n,t)=>n+Number(t.amount),0);
+  const summary=[['ملخص الحسابات المالية',`السنة ${y}`],[],['إجمالي الوارد',inc],['إجمالي المصروف',out],['الرصيد الصافي',inc-out],['عدد العمليات',txs.filter(t=>Number(t.year)===y).length],[],...monthlyTotals];
+  const sumWs=makeStyledSheet(summary,[28,22],false);
+  ['A1','B1'].forEach(a=>{if(sumWs[a])sumWs[a].s={font:{bold:true,color:{rgb:'FFFFFF'},sz:15},fill:{fgColor:{rgb:'173B35'}},alignment:{horizontal:'center'}}});
+  ['A3','A4','A5','A6'].forEach(a=>{if(sumWs[a])sumWs[a].s={font:{bold:true,color:{rgb:'17365D'}},fill:{fgColor:{rgb:'E8F0EB'}},alignment:{horizontal:'center'}}});
+  ['B3','B4','B5'].forEach(a=>{if(sumWs[a]){sumWs[a].z='#,##0.00';sumWs[a].s={font:{bold:true,sz:12},alignment:{horizontal:'center'}}}});
+  sheets.push([`ملخص ${y}`,sumWs]);
+ }
+ return sheets;
+}
+function yearsForSheets(){const ys=[...new Set(txs.map(t=>Number(t.year)))].filter(Boolean);if(!ys.length)ys.push(new Date().getFullYear());return ys;}
+function buildWorkbook(baseWb=null){
+ if(!window.XLSX) throw new Error('مكتبة Excel لم تُحمّل بعد. افتح التطبيق مرة واحدة مع الإنترنت ثم أعد المحاولة.');
+ const wb=baseWb||XLSX.utils.book_new();
+ const owned=new Set(['الحركات',...yearsForSheets().flatMap(y=>[...months.map(m=>`${m} ${y}`),`ملخص ${y}`])]);
+ // استبدال أوراق التطبيق فقط، مع الإبقاء على الأوراق الأخرى الموجودة في الملف.
+ wb.SheetNames=wb.SheetNames.filter(n=>!owned.has(n));
+ for(const n of Object.keys(wb.Sheets))if(owned.has(n))delete wb.Sheets[n];
+ for(const [name,ws] of appSheets()){
+  if(wb.SheetNames.includes(name)){delete wb.Sheets[name];wb.SheetNames=wb.SheetNames.filter(n=>n!==name);}
+  XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+ }
+ return wb;
+}
+function downloadBlob(blob,name){
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+function workbookBlob(baseWb=null){
+ const wb=buildWorkbook(baseWb),data=XLSX.write(wb,{bookType:'xlsx',type:'array',cellStyles:true});
+ return new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function exportXlsx(){
+ try{downloadBlob(workbookBlob(),'حساباتي_المالية.xlsx');setExcelStatus('تم إنشاء ملف Excel بصيغة XLSX وتنزيله.');}
+ catch(e){alert(e.message||'تعذر إنشاء ملف Excel');}
+}
+let excelHandle=null,excelSyncTimer=null,excelSyncBusy=false;
+const DB_NAME='hesabati_excel_db',STORE='handles',HANDLE_KEY='main_xlsx';
+function openHandleDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function saveHandle(handle){const db=await openHandleDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(handle,HANDLE_KEY);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});}
+async function loadHandle(){const db=await openHandleDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readonly'),req=tx.objectStore(STORE).get(HANDLE_KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);});}
+function setExcelStatus(msg){const el=document.getElementById('excelStatus');if(el)el.textContent=msg;}
+async function writeLinkedExcel(){
+ if(!excelHandle||excelSyncBusy)return;
+ excelSyncBusy=true;
+ try{
+  let permission=await excelHandle.queryPermission({mode:'readwrite'});
+  if(permission!=='granted')permission=await excelHandle.requestPermission({mode:'readwrite'});
+  if(permission!=='granted'){setExcelStatus('لم يسمح Android بالكتابة في الملف. اضغط «ربط ملف Excel» وامنح الإذن.');return;}
+  let base=null;
+  try{const file=await excelHandle.getFile();const buf=await file.arrayBuffer();base=XLSX.read(buf,{type:'array',cellStyles:true});}catch(readErr){base=null;}
+  const writable=await excelHandle.createWritable();await writable.write(workbookBlob(base));await writable.close();
+  setExcelStatus('✓ تم تحديث ملف Excel المختار، مع أوراق الحركات والملخص السنوي وكشوف الأشهر. آخر تحديث: '+new Date().toLocaleTimeString('ar'));
+ }catch(e){setExcelStatus('تعذر تحديث الملف المرتبط. أعد ربط ملف Excel من هذا القسم.');}
+ finally{excelSyncBusy=false;}
+}
+function scheduleExcelSync(){
+ if(excelSyncTimer)clearTimeout(excelSyncTimer);
+ excelSyncTimer=setTimeout(()=>{if(excelHandle)writeLinkedExcel();},700);
+}
+async function connectExcelFile(){
+ try{
+  const types=[{description:'ملف Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}];
+  if(window.showOpenFilePicker){const chosen=await window.showOpenFilePicker({multiple:false,types});excelHandle=chosen[0];}
+  else if(window.showSaveFilePicker){excelHandle=await window.showSaveFilePicker({suggestedName:'حساباتي_المالية.xlsx',types});}
+  else {setExcelStatus('متصفح هاتفك لا يدعم ربط الملفات مباشرة. سيظل الحفظ المحلي فعالاً، ويمكنك تنزيل Excel عند الحاجة.');return;}
+  await saveHandle(excelHandle);
+  await writeLinkedExcel();
+ }catch(e){if(e.name!=='AbortError')setExcelStatus('لم يكتمل ربط الملف. حاول مرة أخرى.');}
+}
+async function restoreExcelHandle(){
+ try{excelHandle=await loadHandle();if(excelHandle)setExcelStatus('تم العثور على ملف Excel مرتبط. سيتم تحديثه عند منح الإذن.');}
+ catch(e){setExcelStatus('الحفظ داخل التطبيق يعمل، لكن تعذر استعادة ربط ملف Excel. أعد الربط.');}
+}
+function backup(){let blob=new Blob([JSON.stringify(txs,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='نسخة_احتياطية_حساباتي.json';a.click();URL.revokeObjectURL(a.href)}
+function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d))throw 0;if(confirm('سيتم استبدال السجل الحالي بالنسخة المحددة. متابعة؟')){txs=d;persist();alert('تمت الاستعادة')}}catch(_){alert('الملف غير صالح')}};r.readAsText(f);e.target.value=''}
+let installPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});async function installApp(){if(installPrompt){installPrompt.prompt();const choice=await installPrompt.userChoice;document.getElementById('installStatus').textContent=choice.outcome==='accepted'?'تم طلب تثبيت التطبيق.':'يمكنك تثبيته لاحقاً من قائمة Chrome.';installPrompt=null;}else{document.getElementById('installStatus').textContent='افتح قائمة Chrome (⋮) ثم اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».';}}
+resetForm();document.getElementById('reportYear').value=new Date().getFullYear();renderAll();restoreExcelHandle();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>
